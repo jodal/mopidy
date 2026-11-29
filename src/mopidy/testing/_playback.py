@@ -21,6 +21,23 @@ class DummyPlayback:
     def __init__(self, audio: pykka.ActorProxy[DummyAudio]) -> None:
         self._audio = audio
 
+    def fail_uri(self, uri: str) -> None:
+        """Make each later play of a URI give a stream error.
+
+        When core plays a track with this URI as the target, core continues
+        as for a real stream error: it marks the track as unplayable, and
+        tries the next track. When the current stream ends and the next track
+        has this URI as the target, playback stops.
+
+        The stream that plays when you call this method continues to play.
+
+        Args:
+            uri: The playback target URI. This is the URI that
+                [PlaybackProvider.translate_uri][mopidy.backend.PlaybackProvider.translate_uri]
+                gives for the track. By default, it is the track URI.
+        """
+        self._audio.fail_uri(uri).get()
+
     def end_stream(self) -> None:
         """Make the current stream reach its end.
 
