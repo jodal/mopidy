@@ -74,3 +74,22 @@ def test_end_stream_into_a_failed_uri_stops_playback(server, recorder):
         "playback_state_changed",
         "track_playback_ended",
     ]
+
+
+def test_set_stream_metadata_sets_the_stream_title(server, recorder):
+    play(server, TRACK_A)
+
+    server.playback.set_stream_metadata(title="Song")
+    server.wait_for_core()
+
+    assert server.core.playback.get_stream_title().get() == "Song"
+    assert recorder.get_event_names().get()[-1] == "stream_title_changed"
+
+
+def test_set_stream_metadata_with_no_title_clears_the_stream_title(server):
+    play(server, TRACK_A)
+    server.playback.set_stream_metadata(title="Song")
+
+    server.playback.set_stream_metadata()
+
+    assert server.core.playback.get_stream_title().get() is None
