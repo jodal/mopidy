@@ -7,7 +7,7 @@ import pykka
 from pykka.typing import proxy_method
 
 from mopidy import backend
-from mopidy.models import Ref, SearchResult
+from mopidy.models import Playlist, Ref, SearchResult
 from mopidy.types import Uri, UriScheme
 
 if TYPE_CHECKING:
@@ -48,6 +48,8 @@ class DummyBackend(pykka.ThreadingActor, backend.Backend):
         )
         self.library = self._library
         self.playback = backend.PlaybackProvider(backend=self)
+        self._playlists = _DummyPlaylistsProvider(backend=self)
+        self.playlists = self._playlists
 
     def add_tracks(self, *tracks: Track) -> None:
         """Add tracks that core can look up.
@@ -56,6 +58,14 @@ class DummyBackend(pykka.ThreadingActor, backend.Backend):
         """
         for track in tracks:
             self._library.tracks[track.uri] = track
+
+    def add_playlists(self, *playlists: Playlist) -> None:
+        """Add playlists that core can list, look up, save and delete.
+
+        A playlist with the same URI as an earlier playlist replaces it.
+        """
+        for playlist in playlists:
+            self._playlists.save(playlist)
 
     def set_browse_result(self, *, uri: Uri, refs: Iterable[Ref]) -> None:
         """Set the result of a browse of `uri`."""
@@ -97,6 +107,7 @@ class DummyBackendProxy(backend.BackendProxy):
     """[DummyBackend][mopidy.testing.DummyBackend] wrapped in a Pykka actor proxy."""
 
     add_tracks = proxy_method(DummyBackend.add_tracks)
+    add_playlists = proxy_method(DummyBackend.add_playlists)
     set_browse_result = proxy_method(DummyBackend.set_browse_result)
     set_images = proxy_method(DummyBackend.set_images)
     set_search_result = proxy_method(DummyBackend.set_search_result)
@@ -154,6 +165,47 @@ class _DummyLibraryProvider(backend.LibraryProvider):
             )
             return SearchResult()
         return self.search_results[key]
+
+
+class _DummyPlaylistsProvider(backend.PlaylistsProvider):
+    def __init__(self, backend: backend.Backend) -> None:
+        super().__init__(backend)
+        self.playlists: dict[Uri, Playlist] = {}
+
+    @override
+    def as_list(self) -> list[Ref]:
+        return [
+            Ref.playlist(uri=playlist.uri, name=playlist.name)
+            for playlist in self.playlists.values()
+        ]
+
+    @override
+    def get_items(self, uri: Uri) -> list[Ref] | None:
+        if (playlist := self.playlists.get(uri)) is None:
+            return None
+        return [Ref.track(uri=track.uri, name=track.name) for track in playlist.tracks]
+
+    @override
+    def lookup(self, uri: Uri) -> Playlist | None:
+        return self.playlists.get(uri)
+
+    @override
+    def refresh(self) -> None:
+        pass
+
+    @override
+    def create(self, name: str) -> Playlist:
+        scheme = self.backend.uri_schemes[0]
+        return self.save(Playlist(uri=Uri(f"{scheme}:{name}"), name=name))
+
+    @override
+    def delete(self, uri: Uri) -> bool:
+        return self.playlists.pop(uri, None) is not None
+
+    @override
+    def save(self, playlist: Playlist) -> Playlist:
+        self.playlists[playlist.uri] = playlist
+        return playlist
 
 
 def _search_key(
