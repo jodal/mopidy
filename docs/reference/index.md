@@ -28,6 +28,8 @@ Only APIs documented here are public and open for use by Mopidy extensions.
 - [Extension API](ext.md) — how extensions register themselves and expose
   configuration, actors, and commands.
 - [Exceptions](exceptions.md) — exceptions raised by Mopidy's APIs.
+- [Testing API](testing.md) — runs core with dummy playback in the tests of
+  extensions.
 
 ## Web
 
