@@ -13,6 +13,7 @@ from mopidy.core import Core
 from ._audio import DummyAudio
 from ._backend import DummyBackend, DummyBackendProxy
 from ._mixer import DummyMixer
+from ._playback import DummyPlayback
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -65,6 +66,9 @@ class DummyServer[P: BackendProxy = DummyBackendProxy]:
 
     backends: list[BackendProxy]
     """All backend actors, the first backend first."""
+
+    playback: DummyPlayback
+    """The hooks for the events that come from playback."""
 
     config: Config
     """The merged config. Each backend gets this config."""
@@ -159,6 +163,7 @@ class DummyServer[P: BackendProxy = DummyBackendProxy]:
             self.backend = cast("P", backends[0])
             self.backends = backends
             self._mixer = mixer
+            self.playback = DummyPlayback(audio)
             self._exit_stack = stack.pop_all()
         return self
 
