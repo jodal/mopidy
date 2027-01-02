@@ -49,7 +49,8 @@ jobs:
   deploy:
     name: Deploy docs
     needs: build
-    if: ${{ github.event_name == 'release' || (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') }}
+    # Forks do not have GitHub Pages, so the deploy fails there.
+    if: ${{ github.repository == 'mopidy/mopidy' && (github.event_name == 'release' || (github.event_name != 'pull_request' && github.ref == 'refs/heads/main')) }}
     runs-on: ubuntu-26.04
     permissions:
       pages: write # Deploy to GitHub Pages.
